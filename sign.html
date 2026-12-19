@@ -12,8 +12,9 @@
   .label{font-size:13px;color:#6b7280;margin-bottom:6px;}
   .value{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:3px;color:#2563eb;margin-bottom:6px;}
   .ts{font-size:16px;color:#374151;font-variant-numeric:tabular-nums;}
-  button{margin-top:18px;padding:10px 20px;border:0;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;background:#f3f4f6;color:#374151;}
+  button{margin-top:18px;padding:10px 20px;border:0;border-radius:10px;font-size:14px;font-weight:600;cursor:pointer;background:#f3f4f6;color:#374151;transition:.15s;}
   button:hover{background:#e5e7eb;}
+  button.ok{background:#dcfce7;color:#15803d;}
 </style>
 </head>
 <body>
@@ -22,7 +23,7 @@
   <div class="ts" id="ts">—</div>
   <div class="label" style="margin-top:18px;">你的签到码</div>
   <div class="value" id="code">—</div>
-  <button id="again">再抽一次（仅测试用）</button>
+  <button id="copyBtn">复制签到码</button>
 </div>
 <script>
 (function () {
@@ -53,14 +54,14 @@
   var seed = parseInt(params.get('seed'), 10);
   var tsEl = document.getElementById('ts');
   var codeEl = document.getElementById('code');
-  var againBtn = document.getElementById('again');
+  var copyBtn = document.getElementById('copyBtn');
 
   if (!seed || isNaN(seed)) {
     tsEl.textContent = '—';
     codeEl.textContent = '缺少 seed';
     codeEl.style.color = '#b91c1c';
     codeEl.style.fontSize = '18px';
-    againBtn.style.display = 'none';
+    copyBtn.style.display = 'none';
     return;
   }
 
@@ -68,6 +69,7 @@
   var pool = generatePool(seed, COUNT);
   var storageKey = 'sign_code_' + seed;
 
+  // 同一设备、同一 seed 固定一个码（防代签）
   function draw() {
     var code;
     try {
@@ -84,9 +86,46 @@
   }
 
   draw();
-  againBtn.addEventListener('click', function () {
-    try { localStorage.removeItem(storageKey); } catch (e) {}
-    draw();
+
+  function fallbackCopy(text) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text)
+        .then(function () { return true; })
+        .catch(function () { return fallbackCopy(text); });
+    }
+    return Promise.resolve(fallbackCopy(text));
+  }
+
+  copyBtn.addEventListener('click', function () {
+    var code = codeEl.textContent;
+    var text = '时间戳=' + seed + ' 签到码=' + code;
+    copyText(text).then(function (ok) {
+      if (ok) {
+        copyBtn.textContent = '已复制 ✓';
+        copyBtn.classList.add('ok');
+      } else {
+        copyBtn.textContent = '复制失败，请长按号码手动复制';
+      }
+      setTimeout(function () {
+        copyBtn.textContent = '复制签到码';
+        copyBtn.classList.remove('ok');
+      }, 2000);
+    });
   });
 })();
 </script>
